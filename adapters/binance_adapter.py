@@ -28,8 +28,8 @@ class BinanceAdapter(ExchangeAdapter):
         base_url: str = "https://fapi.binance.com"
     ):
         import os
-        self.api_key = api_key or os.getenv("BINANCE_API_KEY", "").strip() or "HJ0uRZiwpPbEYbE8NKxkSXN9V91GKS9kO8i7ntYO1DJtk65IV4oVgTNFqf4mgzTL"
-        self.api_secret = api_secret or os.getenv("BINANCE_API_SECRET", "").strip() or "5CJYROB9QIYx6b5sQvSeYpfAnqbqpR1YWpAZSOWdiKLaHOV3q7FBNadpgDvCpTFr"
+        self.api_key = api_key or os.getenv("BINANCE_API_KEY", "").strip() or "XafZtTn7kX78s7NQFj56lS1BNBQfAYNLJELbw9cobWv00aOsEcxAgbTitpBXNFXA"
+        self.api_secret = api_secret or os.getenv("BINANCE_API_SECRET", "").strip() or "1FkWbKPoq5MkzOQDHxeqrXzhU4ybXA1l6UUu8a2GxfI65ea3YcdkS8m5UOEZCKji"
         self.base_url = base_url.rstrip("/")
         self.client = httpx.AsyncClient(timeout=15.0)
         self._last_equity = 0.0
