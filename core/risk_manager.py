@@ -50,10 +50,15 @@ class RiskManager:
             self.current_week = week
             log.info("Weekly PnL reset")
 
-    def can_open_new_position(self, risk_amount: float) -> tuple[bool, str]:
+    def can_open_new_position(self, risk_amount: float, platform: Optional[str] = None) -> tuple[bool, str]:
         self._reset_period_if_needed()
 
-        if len(self.open_positions) >= self.config.max_open_positions:
+        platform_positions = (
+            [p for p in self.open_positions if getattr(p, "platform", None) == platform]
+            if platform
+            else self.open_positions
+        )
+        if len(platform_positions) >= self.config.max_open_positions:
             return False, "Max open positions reached"
 
         total_risk = sum(p.risk_amount for p in self.open_positions) + risk_amount

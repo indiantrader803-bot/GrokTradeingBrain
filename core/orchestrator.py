@@ -395,7 +395,7 @@ class MasterOrchestrator:
 
             # ── 5. RISK AGENT CHECK ───────────────────────────────────
             risk_amount = abs(entry_price - best_candidate["stop_loss"]) * contract_val * order_size
-            allowed, risk_reason = self.risk.can_open_new_position(risk_amount)
+            allowed, risk_reason = self.risk.can_open_new_position(risk_amount, platform=platform_name)
             if not allowed:
                 log.info("Risk rejected %s: %s", best_candidate["symbol"], risk_reason)
                 self._add_logger_event("RISK", f"rejected {best_candidate['symbol']} ({platform_name}): {risk_reason}")

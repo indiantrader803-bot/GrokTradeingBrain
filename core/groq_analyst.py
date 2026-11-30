@@ -24,10 +24,19 @@ class GroqAnalystAI:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: Optional[str] = None
+        model: Optional[str] = None,
+        base_url: Optional[str] = None
     ):
         self.api_key = api_key or os.getenv("GROQ_API_KEY", "").strip()
-        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+        self.model = model or os.getenv("GROQ_MODEL", "grok-4.7").strip()
+        self.base_url = (base_url or os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")).strip().rstrip("/")
+        self.free_fallback_models = [
+            "free/claude-opus-4.6",
+            "free/gpt-6-luna",
+            "free/gemini-4-hydrogen",
+            "free/deepseek-v4-pro-0813",
+            "free/qwen-3.8-max",
+        ]
         self.client = httpx.AsyncClient(timeout=10.0)
 
     async def evaluate_trade_candidate(
@@ -85,19 +94,30 @@ class GroqAnalystAI:
             "response_format": {"type": "json_object"}
         }
 
+        models_to_try = [self.model] + [
+            m for m in self.free_fallback_models if m != self.model
+        ]
+
         try:
-            res = await self.client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers=headers,
-                json=body
-            )
-            if res.status_code == 200:
-                data = res.json()
-                content = data["choices"][0]["message"]["content"]
-                parsed = json.loads(content)
-                log.info("Groq AI Evaluation [%s]: %s (Score: %.2f) -> %s", symbol, parsed.get("decision"), parsed.get("ai_confidence", 0), parsed.get("reasoning"))
-                return parsed
-            else:
+            for idx, candidate_model in enumerate(models_to_try):
+                body["model"] = candidate_model
+                res = await self.client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=headers,
+                    json=body
+                )
+                if res.status_code == 200:
+                    if candidate_model != self.model:
+                        log.warning("Autoswitched model from %s to %s", self.model, candidate_model)
+                        self.model = candidate_model
+                    data = res.json()
+                    content = data["choices"][0]["message"]["content"]
+                    parsed = json.loads(content)
+                    log.info("Groq AI Evaluation [%s] (%s): %s (Score: %.2f) -> %s", symbol, candidate_model, parsed.get("decision"), parsed.get("ai_confidence", 0), parsed.get("reasoning"))
+                    return parsed
+                if res.status_code in (402, 429) and idx < len(models_to_try) - 1:
+                    log.warning("Model %s hit limit/billing (%s); autoswitching to free fallback...", candidate_model, res.status_code)
+                    continue
                 log.warning("Groq API returned HTTP %s: %s", res.status_code, res.text)
                 return {"approved": True, "ai_confidence": 0.75, "reasoning": f"Groq fallback ({res.status_code})"}
         except Exception as e:
