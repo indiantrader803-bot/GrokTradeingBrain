@@ -39,16 +39,17 @@ class TradingScheduler:
     ) -> tuple[bool, str]:
         """
         Returns (allowed: bool, reason: str)
-        Permits continuous trading across both exchanges today (Saturday) and tomorrow (Sunday).
+        Restricts new entries to the New York session (13:30-20:00 UTC / 19:00-01:30 IST)
+        for peak liquidity.
         """
-        if self.config.trade_weekends_247_crypto or self.is_weekday():
-            return True, "Trading Active – 24/7 autonomous session across Delta and Binance"
+        now_utc = datetime.now(ZoneInfo("UTC"))
+        ny_minutes = now_utc.hour * 60 + now_utc.minute
+        in_ny_session = (13 * 60 + 30) <= ny_minutes <= (20 * 60)
 
-        # If weekend trading is explicitly turned off
-        if self.is_weekend():
-            return False, "Weekend Paused – Next session: Monday morning"
+        if not in_ny_session:
+            return False, "Paused – Waiting for New York session (13:30–20:00 UTC / 19:00–01:30 IST)"
 
-        return True, "Trading Active"
+        return True, "New York Session Active – High-liquidity trading window"
 
     def get_status(self) -> dict:
         now = self.now()
