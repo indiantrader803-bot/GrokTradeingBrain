@@ -2080,8 +2080,17 @@ async function fetchLiveStatus() {
     let savedDate = localStorage.getItem(dateKey);
     let savedOpenEquity = parseFloat(localStorage.getItem(baseKey) || '0');
 
-    // If new day in IST or no record exists yet, lock in today's opening equity
-    if (savedDate !== istDate || isNaN(savedOpenEquity) || savedOpenEquity <= 0) {
+    // Calculate total unrealized live PnL across all open positions
+    const posList = (ex && ex.open_positions) || (currentSelectedExchange === 'delta' ? (data.open_positions || []) : []);
+    const sumLivePosPnl = posList.reduce((acc, p) => acc + (parseFloat(p.unrealized_pnl || 0) || 0.0), 0.0);
+
+    // If new day in IST, no record exists, or a deposit/withdrawal changed equity significantly with no open PnL, lock in current equity
+    if (
+      savedDate !== istDate ||
+      isNaN(savedOpenEquity) ||
+      savedOpenEquity <= 0 ||
+      (liveEquity > 0 && Math.abs(liveEquity - savedOpenEquity) / savedOpenEquity > 0.5 && Math.abs(sumLivePosPnl) < 0.01)
+    ) {
       if (liveEquity > 0) {
         savedOpenEquity = liveEquity;
         localStorage.setItem(baseKey, String(liveEquity));
@@ -2090,10 +2099,6 @@ async function fetchLiveStatus() {
         savedOpenEquity = (currentSelectedExchange === 'binance' ? 0.29 : 0.55);
       }
     }
-
-    // Calculate total unrealized live PnL across all open positions
-    const posList = (ex && ex.open_positions) || (currentSelectedExchange === 'delta' ? (data.open_positions || []) : []);
-    const sumLivePosPnl = posList.reduce((acc, p) => acc + (parseFloat(p.unrealized_pnl || 0) || 0.0), 0.0);
 
     // Dynamic Daily Profit calculation:
     // If there is net unrealized profit from positions, reflect real active P&L directly
