@@ -647,18 +647,24 @@ async def api_status(request: Request):
     try:
         from core.daily_pnl_store import record_daily_pnl_snapshot
         if isinstance(res, dict):
+            exchanges_map = res.get("exchanges", {}) or {}
+            pnl_records = {}
+            for ex_name, ex_data in exchanges_map.items():
+                if not isinstance(ex_data, dict):
+                    continue
+                eq = float(ex_data.get("equity", 0) or 0)
+                avail = float(ex_data.get("available_cash", 0) or 0)
+                pos_list = ex_data.get("positions", []) or []
+                unrealized = sum(float(p.get("unrealized_pnl", 0) or 0) for p in pos_list)
+                pnl_records[ex_name] = record_daily_pnl_snapshot(
+                    exchange=ex_name,
+                    live_equity=eq,
+                    unrealized_pnl=unrealized,
+                    available_cash=avail,
+                )
+            res["daily_pnl_records"] = pnl_records
             active_ex = res.get("active_exchange", "delta")
-            ex_data = res.get("exchanges", {}).get(active_ex, {})
-            eq = float(ex_data.get("equity", res.get("equity", 0)) or 0)
-            avail = float(ex_data.get("available_cash", res.get("available_cash", 0)) or 0)
-            pos_list = ex_data.get("positions", res.get("positions", [])) or []
-            unrealized = sum(float(p.get("unrealized_pnl", 0) or 0) for p in pos_list)
-            res["daily_pnl_record"] = record_daily_pnl_snapshot(
-                exchange=active_ex,
-                live_equity=eq,
-                unrealized_pnl=unrealized,
-                available_cash=avail,
-            )
+            res["daily_pnl_record"] = pnl_records.get(active_ex)
     except Exception as e:
         log.error("api_status daily_pnl_record error: %s", e)
     return res

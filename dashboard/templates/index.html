@@ -2101,8 +2101,9 @@ async function fetchLiveStatus() {
     }
 
     // Dynamic Daily Profit calculation (24/7 Server-persisted):
-    // Prefer server-side daily_pnl_record (realized + unrealized since IST day start)
-    const serverPnlRec = data.daily_pnl_record || null;
+    // Prefer server-side daily_pnl_records[currentSelectedExchange] (realized + unrealized since IST day start)
+    const serverPnlRec = (data.daily_pnl_records && data.daily_pnl_records[currentSelectedExchange])
+      || (data.daily_pnl_record && data.daily_pnl_record.exchange === currentSelectedExchange ? data.daily_pnl_record : null);
     let netProfit = sumLivePosPnl;
     let profitPct = 0.0;
     let dayStartEquity = (savedOpenEquity && savedOpenEquity > 0) ? savedOpenEquity : (liveEquity > 0 ? liveEquity : 0.54);
