@@ -639,11 +639,29 @@ async def api_status(request: Request):
 
     # If the active adapter on the server is getting a 401 (e.g. cloud IP restriction),
     # or if this user has custom keys, use the user's keys or current adapter
-    return await orchestrator.get_live_exchange_data(
+    res = await orchestrator.get_live_exchange_data(
         custom_key=user_api_key,
         custom_secret=user_api_secret,
         custom_url=user_base_url
     )
+    try:
+        from core.daily_pnl_store import record_daily_pnl_snapshot
+        if isinstance(res, dict):
+            active_ex = res.get("active_exchange", "delta")
+            ex_data = res.get("exchanges", {}).get(active_ex, {})
+            eq = float(ex_data.get("equity", res.get("equity", 0)) or 0)
+            avail = float(ex_data.get("available_cash", res.get("available_cash", 0)) or 0)
+            pos_list = ex_data.get("positions", res.get("positions", [])) or []
+            unrealized = sum(float(p.get("unrealized_pnl", 0) or 0) for p in pos_list)
+            res["daily_pnl_record"] = record_daily_pnl_snapshot(
+                exchange=active_ex,
+                live_equity=eq,
+                unrealized_pnl=unrealized,
+                available_cash=avail,
+            )
+    except Exception as e:
+        log.error("api_status daily_pnl_record error: %s", e)
+    return res
 
 
 @app.post("/api/weekend-flags")
