@@ -226,7 +226,7 @@ class MasterOrchestrator:
         """
         Runs the full 6-agent pipeline across configured exchanges (Delta Exchange and Binance).
         """
-        for platform_name in ["delta", "binance"]:
+        for platform_name in ["delta", "binance", "coinbase"]:
             adapter = self.adapters.get(platform_name)
             if not adapter:
                 continue
@@ -272,6 +272,23 @@ class MasterOrchestrator:
                                     })
             except Exception as e:
                 log.warning("Binance products request error: %s", e)
+                perp_tickers = []
+        elif platform_name == "coinbase":
+            try:
+                for cb_sym in ["BTC-PERP-INTX", "ETH-PERP-INTX", "SOL-PERP-INTX", "XRP-PERP-INTX"]:
+                    p_mark = await adapter.get_price(cb_sym)
+                    if p_mark > 0:
+                        perp_tickers.append({
+                            "symbol": cb_sym,
+                            "close": p_mark,
+                            "mark_price": p_mark,
+                            "change_24h": 0.0,
+                            "volume_24h": 50000000.0,
+                            "turnover_usd": 50000000.0,
+                            "contract_type": "perpetual_futures"
+                        })
+            except Exception as e:
+                log.warning("Coinbase products request error: %s", e)
                 perp_tickers = []
 
         if not perp_tickers:

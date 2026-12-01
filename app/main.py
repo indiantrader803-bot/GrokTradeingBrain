@@ -661,9 +661,9 @@ async def api_status(request: Request):
             for ex_name, ex_data in exchanges_map.items():
                 if not isinstance(ex_data, dict):
                     continue
-                eq = float(ex_data.get("equity", 0) or 0)
+                eq = float(ex_data.get("net_equity", ex_data.get("equity", 0)) or 0)
                 avail = float(ex_data.get("available_cash", 0) or 0)
-                pos_list = ex_data.get("positions", []) or []
+                pos_list = ex_data.get("open_positions", ex_data.get("positions", [])) or []
                 unrealized = sum(float(p.get("unrealized_pnl", 0) or 0) for p in pos_list)
                 pnl_records[ex_name] = record_daily_pnl_snapshot(
                     exchange=ex_name,
