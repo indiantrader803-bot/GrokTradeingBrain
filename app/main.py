@@ -126,6 +126,15 @@ async def lifespan(app: FastAPI):
     adapters["binance"] = BinanceAdapter(api_key=bn_key, api_secret=bn_sec)
     log.info("Binance Futures (USDT-M) adapter registered")
 
+    try:
+        from adapters.coinbase_adapter import CoinbaseAdapter
+        cb_key = os.getenv("COINBASE_API_KEY", "").strip()
+        cb_sec = os.getenv("COINBASE_API_SECRET", "").strip()
+        adapters["coinbase"] = CoinbaseAdapter(api_key=cb_key, api_secret=cb_sec)
+        log.info("Coinbase Advanced/Derivatives adapter registered")
+    except Exception as cb_err:
+        log.warning("Coinbase adapter registration skipped: %s", cb_err)
+
     # Only fallback to paper if in DEMO mode or no real exchange configured
     if trading_mode == TradingMode.DEMO or not adapters:
         adapters["paper"] = PaperAdapter(starting_equity=config.starting_equity)
