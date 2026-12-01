@@ -2100,12 +2100,18 @@ async function fetchLiveStatus() {
       }
     }
 
-    // Dynamic Daily Profit calculation:
-    // If there is net unrealized profit from positions, reflect real active P&L directly
+    // Dynamic Daily Profit calculation (24/7 Server-persisted):
+    // Prefer server-side daily_pnl_record (realized + unrealized since IST day start)
+    const serverPnlRec = data.daily_pnl_record || null;
     let netProfit = sumLivePosPnl;
     let profitPct = 0.0;
-    const dayStartEquity = (savedOpenEquity && savedOpenEquity > 0) ? savedOpenEquity : (liveEquity > 0 ? liveEquity : 0.54);
-    if (dayStartEquity > 0) {
+    let dayStartEquity = (savedOpenEquity && savedOpenEquity > 0) ? savedOpenEquity : (liveEquity > 0 ? liveEquity : 0.54);
+
+    if (serverPnlRec && serverPnlRec.start_equity > 0) {
+      dayStartEquity = Number(serverPnlRec.start_equity);
+      netProfit = Number(serverPnlRec.daily_pnl || 0);
+      profitPct = Number(serverPnlRec.daily_pnl_pct || 0).toFixed(1);
+    } else if (dayStartEquity > 0) {
       profitPct = ((netProfit / dayStartEquity) * 100).toFixed(1);
     } else if (liveEquity > 0) {
       profitPct = ((netProfit / liveEquity) * 100).toFixed(1);

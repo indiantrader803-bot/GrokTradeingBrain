@@ -931,11 +931,23 @@ async def platform_status():
             if hasattr(delta_ad, "_last_equity") and delta_ad._last_equity > 0:
                 real_equity = float(delta_ad._last_equity)
 
+        from core.daily_pnl_store import record_daily_pnl_snapshot
+        active_ex = status_data.get("active_exchange", "binance") if isinstance(status_data, dict) else "binance"
+        sum_unrealized = sum(float(p.get("unrealized_pnl", 0) or 0) for p in live_pos)
+        avail_cash = float(status_data.get("available_cash", 0) or 0) if isinstance(status_data, dict) else 0.0
+        daily_pnl_rec = record_daily_pnl_snapshot(
+            exchange=active_ex,
+            live_equity=real_equity,
+            unrealized_pnl=sum_unrealized,
+            available_cash=avail_cash,
+        )
+
         return {
             "status": "OPERATIONAL",
             "mode": "REAL",
             "environment": "production",
             "equity": round(real_equity, 4),
+            "daily_pnl_record": daily_pnl_rec,
             "open_positions_count": len(live_pos),
             "positions": live_pos,
             "watchlist": watchlist,
@@ -964,6 +976,41 @@ async def platform_status():
         }
 
 
+
+
+@app.get("/api/admin/daily-pnl")
+async def api_admin_daily_pnl(exchange: str = None):
+    from core.daily_pnl_store import get_all_daily_pnl_history
+    return {"history": get_all_daily_pnl_history(exchange=exchange)}
+
+
+@app.get("/api/admin/journal")
+async def api_admin_journal_list():
+    from core.daily_pnl_store import list_journal_entries
+    return {"entries": list_journal_entries()}
+
+
+@app.post("/api/admin/journal")
+async def api_admin_journal_create(request: Request):
+    from core.daily_pnl_store import create_journal_entry
+    body = await request.json()
+    entry = create_journal_entry(
+        date=body.get("date", ""),
+        exchange=body.get("exchange", "binance"),
+        title=body.get("title", ""),
+        notes=body.get("notes", ""),
+        tags=body.get("tags", ""),
+        daily_pnl=body.get("daily_pnl"),
+        daily_pnl_pct=body.get("daily_pnl_pct"),
+    )
+    return {"status": "ok", "entry": entry}
+
+
+@app.delete("/api/admin/journal/{entry_id}")
+async def api_admin_journal_delete(entry_id: str):
+    from core.daily_pnl_store import delete_journal_entry
+    ok = delete_journal_entry(entry_id)
+    return {"status": "ok" if ok else "not_found"}
 
 
 @app.get("/api/delta-diagnose")

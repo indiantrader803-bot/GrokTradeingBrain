@@ -160,6 +160,164 @@ tr:hover td{background:rgba(255,255,255,.01)}
     </div>
   </div>
 
+  <!-- 24/7 Daily PnL Data & Admin Journal -->
+  <div class="card" style="margin-top:16px">
+    <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center">
+      <b>24/7 Daily PnL Data History (IST)</b>
+      <button class="btn" onclick="loadAdminPnlAndJournal()" style="padding:4px 10px;font-size:12px">Refresh Data</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid rgba(255,255,255,0.1);color:var(--dim)">
+            <th style="padding:8px">Date (IST)</th>
+            <th style="padding:8px">Exchange</th>
+            <th style="padding:8px">Start Equity</th>
+            <th style="padding:8px">Current Equity</th>
+            <th style="padding:8px">Daily PnL</th>
+            <th style="padding:8px">Updated</th>
+            <th style="padding:8px">Action</th>
+          </tr>
+        </thead>
+        <tbody id="admin-pnl-tbody">
+          <tr><td colspan="7" style="padding:12px;color:var(--dim)">Loading daily PnL data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-hd"><b>Create Trading Journal (From Daily PnL Data)</b></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px">
+      <div>
+        <label style="font-size:12px;color:var(--dim)">Date (IST)</label>
+        <input type="date" id="j-date" style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--dim)">Exchange</label>
+        <select id="j-exchange" style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px">
+          <option value="binance">Binance Futures</option>
+          <option value="delta">Delta Exchange</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--dim)">Daily PnL ($)</label>
+        <input type="number" step="0.0001" id="j-pnl" placeholder="Auto-filled" style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--dim)">Tags</label>
+        <input type="text" id="j-tags" placeholder="e.g. breakout, london-session" style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px">
+      </div>
+    </div>
+    <div style="margin-bottom:10px">
+      <label style="font-size:12px;color:var(--dim)">Journal Title</label>
+      <input type="text" id="j-title" placeholder="Summary of today's trading session..." style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px">
+    </div>
+    <div style="margin-bottom:12px">
+      <label style="font-size:12px;color:var(--dim)">Notes / Lessons</label>
+      <textarea id="j-notes" rows="3" placeholder="What worked, what failed, risk management notes..." style="width:100%;padding:8px;background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:6px"></textarea>
+    </div>
+    <button class="btn" onclick="saveAdminJournal()">SAVE JOURNAL ENTRY</button>
+
+    <div style="margin-top:18px;border-top:1px solid rgba(255,255,255,0.1);padding-top:12px">
+      <b style="font-size:13px">Saved Journal Entries</b>
+      <div id="admin-journal-list" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
 </div>
+<script>
+async function loadAdminPnlAndJournal() {
+  try {
+    const [pnlRes, jRes] = await Promise.all([
+      fetch('/api/admin/daily-pnl'),
+      fetch('/api/admin/journal')
+    ]);
+    const pnlData = await pnlRes.json();
+    const jData = await jRes.json();
+
+    const tbody = document.getElementById('admin-pnl-tbody');
+    const rows = pnlData.history || [];
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="padding:12px;color:var(--dim)">No daily PnL snapshots recorded yet.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(r => {
+        const pnl = Number(r.daily_pnl || 0);
+        const pct = Number(r.daily_pnl_pct || 0);
+        const color = pnl >= 0 ? '#10b981' : '#ef4444';
+        const sign = pnl >= 0 ? '+' : '';
+        return `<tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+          <td style="padding:8px">${r.date}</td>
+          <td style="padding:8px;text-transform:uppercase">${r.exchange}</td>
+          <td style="padding:8px">$${Number(r.start_equity || 0).toFixed(2)}</td>
+          <td style="padding:8px">$${Number(r.current_equity || 0).toFixed(2)}</td>
+          <td style="padding:8px;color:${color};font-weight:600">${sign}$${pnl.toFixed(4)} (${sign}${pct.toFixed(2)}%)</td>
+          <td style="padding:8px;color:var(--dim);font-size:12px">${r.updated_at || ''}</td>
+          <td style="padding:8px"><button class="btn" style="padding:3px 8px;font-size:11px" onclick="prefillJournal('${r.date}','${r.exchange}',${pnl})">Use for Journal</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    const jList = document.getElementById('admin-journal-list');
+    const entries = jData.entries || [];
+    if (entries.length === 0) {
+      jList.innerHTML = '<div style="color:var(--dim);font-size:13px">No journal entries yet.</div>';
+    } else {
+      jList.innerHTML = entries.map(e => {
+        const pnl = Number(e.daily_pnl || 0);
+        const color = pnl >= 0 ? '#10b981' : '#ef4444';
+        const sign = pnl >= 0 ? '+' : '';
+        return `<div style="padding:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <div><b>${e.title || 'Untitled'}</b> <span style="color:var(--dim);font-size:12px">· ${e.date} · ${(e.exchange || '').toUpperCase()}</span></div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="color:${color};font-weight:600;font-size:13px">${sign}$${pnl.toFixed(4)} (${sign}${Number(e.daily_pnl_pct || 0).toFixed(2)}%)</span>
+              <button class="btn-red" style="padding:2px 8px;font-size:11px" onclick="deleteAdminJournal('${e.id}')">Delete</button>
+            </div>
+          </div>
+          <div style="font-size:13px;color:#cbd5e1;white-space:pre-wrap">${e.notes || ''}</div>
+          ${e.tags ? `<div style="margin-top:4px;font-size:11px;color:var(--dim)">Tags: ${e.tags}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+  } catch (err) {
+    console.error('Admin PnL/Journal load error:', err);
+  }
+}
+
+function prefillJournal(date, exchange, pnl) {
+  document.getElementById('j-date').value = date;
+  document.getElementById('j-exchange').value = exchange;
+  document.getElementById('j-pnl').value = pnl;
+  document.getElementById('j-title').focus();
+}
+
+async function saveAdminJournal() {
+  const payload = {
+    date: document.getElementById('j-date').value,
+    exchange: document.getElementById('j-exchange').value,
+    daily_pnl: document.getElementById('j-pnl').value ? Number(document.getElementById('j-pnl').value) : null,
+    tags: document.getElementById('j-tags').value,
+    title: document.getElementById('j-title').value,
+    notes: document.getElementById('j-notes').value
+  };
+  await fetch('/api/admin/journal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  document.getElementById('j-title').value = '';
+  document.getElementById('j-notes').value = '';
+  document.getElementById('j-tags').value = '';
+  loadAdminPnlAndJournal();
+}
+
+async function deleteAdminJournal(id) {
+  await fetch('/api/admin/journal/' + encodeURIComponent(id), { method: 'DELETE' });
+  loadAdminPnlAndJournal();
+}
+
+document.addEventListener('DOMContentLoaded', loadAdminPnlAndJournal);
+</script>
 </body>
 </html>

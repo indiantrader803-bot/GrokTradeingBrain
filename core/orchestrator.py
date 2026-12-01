@@ -123,6 +123,17 @@ class MasterOrchestrator:
         )
         log.info("Schedule: %s (Allowed: %s)", reason, can_trade)
         if not can_trade:
+            # Close any open positions when New York session ends
+            if getattr(self.risk, "open_positions", None):
+                for pos in list(self.risk.open_positions):
+                    adapter = self.adapters.get(pos.platform)
+                    if adapter:
+                        try:
+                            pnl = await adapter.close_position(pos.symbol, pos.side, pos.size)
+                            self.risk.close_position(pos.id, pnl)
+                            log.info("Session-end close | %s %s | PnL: %.4f", pos.platform, pos.symbol, pnl)
+                        except Exception as e:
+                            log.error("Session-end close failed for %s %s: %s", pos.platform, pos.symbol, e)
             self.agent_stats["executor_last_action"] = f"Schedule paused: {reason}"
             return
 
@@ -808,6 +819,16 @@ class MasterOrchestrator:
                         "open_positions": b_positions,
                         "open_positions_count": len(b_positions)
                     }
+
+        # Merge Delta and Binance open positions into base_status["open_positions"] for the UI
+        merged_positions = []
+        for ex_key in ("delta", "binance"):
+            ex_pos = exchanges_data.get(ex_key, {}).get("open_positions", [])
+            for p in ex_pos:
+                if isinstance(p, dict) and "platform" not in p:
+                    p = {**p, "platform": ex_key}
+                merged_positions.append(p)
+        base_status["open_positions"] = merged_positions
 
         base_status["exchanges"] = exchanges_data
         base_status["debug_msg"] = str(getattr(self, "_last_ex_error", "OK"))
