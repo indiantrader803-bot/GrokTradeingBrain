@@ -128,9 +128,10 @@ class MasterOrchestrator:
                 try:
                     live_positions = await adapter.get_open_positions()
                     for lp in live_positions or []:
-                        sym = lp.get("symbol")
-                        side = lp.get("side") or ("buy" if float(lp.get("size", 0) or 0) > 0 else "sell")
-                        size = abs(float(lp.get("size", 0) or 0))
+                        sym = lp.get("symbol") or lp.get("product_symbol")
+                        raw_size = float(lp.get("size", 0) or 0)
+                        side = lp.get("side") or ("buy" if raw_size > 0 else "sell")
+                        size = abs(raw_size)
                         if sym and size > 0:
                             pnl = await adapter.close_position(sym, side, size)
                             log.info("Session-end live close | %s %s (%s %.4f) | PnL: %.4f", plat, sym, side, size, pnl)
