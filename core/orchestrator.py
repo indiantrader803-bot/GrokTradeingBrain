@@ -123,7 +123,20 @@ class MasterOrchestrator:
         )
         log.info("Schedule: %s (Allowed: %s)", reason, can_trade)
         if not can_trade:
-            # Close any open positions when New York session ends
+            # Close any open positions on all exchanges when New York session ends
+            for plat, adapter in self.adapters.items():
+                try:
+                    live_positions = await adapter.get_open_positions()
+                    for lp in live_positions or []:
+                        sym = lp.get("symbol")
+                        side = lp.get("side") or ("buy" if float(lp.get("size", 0) or 0) > 0 else "sell")
+                        size = abs(float(lp.get("size", 0) or 0))
+                        if sym and size > 0:
+                            pnl = await adapter.close_position(sym, side, size)
+                            log.info("Session-end live close | %s %s (%s %.4f) | PnL: %.4f", plat, sym, side, size, pnl)
+                except Exception as e:
+                    log.error("Session-end live close failed for %s: %s", plat, e)
+
             if getattr(self.risk, "open_positions", None):
                 for pos in list(self.risk.open_positions):
                     adapter = self.adapters.get(pos.platform)
