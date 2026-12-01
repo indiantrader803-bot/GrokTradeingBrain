@@ -802,6 +802,30 @@ class MasterOrchestrator:
                 "open_positions_count": len(bn_positions)
             }
 
+        cb_adapter = self.adapters.get("coinbase")
+        if cb_adapter:
+            cb_eq = 0.0
+            cb_positions = []
+            try:
+                cb_eq = await cb_adapter.get_equity()
+            except Exception as cbe:
+                log.warning("Orchestrator cb_adapter.get_equity error: %s", cbe)
+            try:
+                cb_positions = await cb_adapter.get_open_positions()
+            except Exception as cbpe:
+                log.warning("Orchestrator cb_adapter.get_open_positions error: %s", cbpe)
+            if cb_eq <= 0 and getattr(cb_adapter, "_last_equity", 0) > 0:
+                cb_eq = getattr(cb_adapter, "_last_equity")
+
+            exchanges_data["coinbase"] = {
+                "name": "Coinbase Futures / Perps",
+                "net_equity": cb_eq,
+                "available_cash": cb_eq,
+                "wallets": {"USD": {"balance": cb_eq, "available": cb_eq, "inr": round(cb_eq * 85.0, 2)}},
+                "open_positions": cb_positions,
+                "open_positions_count": len(cb_positions)
+            }
+
         # Merge synced multi-exchange data if relayed
         synced_exchanges = getattr(self, "_synced_exchanges", None)
         if synced_exchanges and isinstance(synced_exchanges, dict):

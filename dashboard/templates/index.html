@@ -2035,6 +2035,12 @@ function onExchangeChange(val) {
     document.getElementById('balance-platform-label').textContent = 'BINANCE BALANCE';
     document.getElementById('trade-log-title').textContent = 'Trade log · Binance';
     document.getElementById('bottom-info-note').textContent = 'Connected to Binance USDT-M Futures · Live 24/7 AI Engine';
+  } else if (val === 'coinbase') {
+    document.getElementById('exchange-sub-tagline').textContent = 'Coinbase Futures terminal · powered by AETHER · 24/7 autonomous';
+    document.getElementById('venue-label').textContent = 'FOUND ON COINBASE FUTURES';
+    document.getElementById('balance-platform-label').textContent = 'COINBASE BALANCE';
+    document.getElementById('trade-log-title').textContent = 'Trade log · Coinbase';
+    document.getElementById('bottom-info-note').textContent = 'Connected to Coinbase Futures / Perps · Live 24/7 AI Engine';
   } else {
     document.getElementById('exchange-sub-tagline').textContent = 'Delta Exchange India terminal · powered by AETHER · 24/7 autonomous';
     document.getElementById('venue-label').textContent = 'FOUND ON DELTA EXCHANGE';
