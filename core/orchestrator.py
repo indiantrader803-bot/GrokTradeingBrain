@@ -275,18 +275,43 @@ class MasterOrchestrator:
                 perp_tickers = []
         elif platform_name == "coinbase":
             try:
-                for cb_sym in ["BTC-PERP-INTX", "ETH-PERP-INTX", "SOL-PERP-INTX", "XRP-PERP-INTX"]:
-                    p_mark = await adapter.get_price(cb_sym)
-                    if p_mark > 0:
-                        perp_tickers.append({
-                            "symbol": cb_sym,
-                            "close": p_mark,
-                            "mark_price": p_mark,
-                            "change_24h": 0.0,
-                            "volume_24h": 50000000.0,
-                            "turnover_usd": 50000000.0,
-                            "contract_type": "perpetual_futures"
-                        })
+                cb_symbols = []
+                if getattr(adapter, "client", None):
+                    try:
+                        prods = adapter.client.get_products(product_type="FUTURE")
+                        prod_list = getattr(prods, "products", None) or (prods.get("products", []) if isinstance(prods, dict) else [])
+                        for pr in prod_list:
+                            pid = getattr(pr, "product_id", None) or (pr.get("product_id") if isinstance(pr, dict) else None)
+                            price_val = float(getattr(pr, "price", 0) or (pr.get("price", 0) if isinstance(pr, dict) else 0) or 0)
+                            chg_val = float(getattr(pr, "price_percentage_change_24h", 0) or (pr.get("price_percentage_change_24h", 0) if isinstance(pr, dict) else 0) or 0)
+                            vol_val = float(getattr(pr, "volume_24h", 0) or (pr.get("volume_24h", 0) if isinstance(pr, dict) else 0) or 0)
+                            if pid and price_val > 0:
+                                perp_tickers.append({
+                                    "symbol": pid,
+                                    "close": price_val,
+                                    "mark_price": price_val,
+                                    "change_24h": chg_val,
+                                    "volume_24h": vol_val,
+                                    "turnover_usd": vol_val * price_val,
+                                    "contract_type": "perpetual_futures"
+                                })
+                                cb_symbols.append(pid)
+                    except Exception as pe:
+                        log.warning("Coinbase get_products(FUTURE) error: %s", pe)
+
+                if not perp_tickers:
+                    for cb_sym in ["BTC-PERP-INTX", "ETH-PERP-INTX", "SOL-PERP-INTX", "XRP-PERP-INTX"]:
+                        p_mark = await adapter.get_price(cb_sym)
+                        if p_mark > 0:
+                            perp_tickers.append({
+                                "symbol": cb_sym,
+                                "close": p_mark,
+                                "mark_price": p_mark,
+                                "change_24h": 0.0,
+                                "volume_24h": 50000000.0,
+                                "turnover_usd": 50000000.0,
+                                "contract_type": "perpetual_futures"
+                            })
             except Exception as e:
                 log.warning("Coinbase products request error: %s", e)
                 perp_tickers = []
