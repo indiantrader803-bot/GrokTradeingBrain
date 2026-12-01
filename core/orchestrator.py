@@ -575,6 +575,14 @@ class MasterOrchestrator:
         custom_secret: Optional[str] = None,
         custom_url: Optional[str] = None
     ) -> dict:
+        import time as _time
+        if not custom_key and not custom_secret:
+            now_ts = _time.time()
+            cached = getattr(self, "_live_status_cache", None)
+            cached_ts = getattr(self, "_live_status_cache_ts", 0.0)
+            if cached is not None and (now_ts - cached_ts) < 5.0:
+                return cached
+
         exchange_positions = []
         wallet_balances = {}
         net_equity = 0.0
@@ -871,6 +879,9 @@ class MasterOrchestrator:
         base_status["exchanges"] = exchanges_data
         base_status["debug_msg"] = str(getattr(self, "_last_ex_error", "OK"))
         base_status["exchange"] = exchanges_data["delta"]
+        if not custom_key and not custom_secret:
+            self._live_status_cache = base_status
+            self._live_status_cache_ts = _time.time()
         return base_status
 
     def set_weekend_flags(
