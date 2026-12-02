@@ -54,6 +54,11 @@ class HyperliquidAdapter(ExchangeAdapter):
             data = await self._post_info({"type": "clearinghouseState", "user": self.account_address})
             margin = data.get("marginSummary", {}) or {}
             eq = float(margin.get("accountValue", 0) or 0)
+            if eq <= 0:
+                spot = await self._post_info({"type": "spotClearinghouseState", "user": self.account_address})
+                for b in spot.get("balances", []) or []:
+                    if str(b.get("coin", "")).upper() == "USDC":
+                        eq += float(b.get("total", 0) or 0)
             if eq > 0:
                 self._last_equity = round(eq, 4)
             return eq
