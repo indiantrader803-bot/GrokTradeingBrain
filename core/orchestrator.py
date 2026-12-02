@@ -226,7 +226,7 @@ class MasterOrchestrator:
         """
         Runs the full 6-agent pipeline across configured exchanges (Delta Exchange and Binance).
         """
-        for platform_name in ["delta", "binance", "coinbase"]:
+        for platform_name in ["delta", "binance", "coinbase", "hyperliquid"]:
             adapter = self.adapters.get(platform_name)
             if not adapter:
                 continue
@@ -314,6 +314,31 @@ class MasterOrchestrator:
                             })
             except Exception as e:
                 log.warning("Coinbase products request error: %s", e)
+                perp_tickers = []
+        elif platform_name == "hyperliquid":
+            try:
+                data = await adapter._post_info({"type": "metaAndAssetCtxs"})
+                if isinstance(data, list) and len(data) >= 2:
+                    universe = data[0].get("universe", [])
+                    ctxs = data[1]
+                    for u, ctx in zip(universe, ctxs):
+                        coin = u.get("name", "")
+                        mark_px = float(ctx.get("markPx", 0) or 0)
+                        prev_px = float(ctx.get("prevDayPx", 0) or 0)
+                        vol_usd = float(ctx.get("dayNtlVlm", 0) or 0)
+                        chg_pct = ((mark_px - prev_px) / prev_px * 100.0) if prev_px > 0 else 0.0
+                        if coin and mark_px > 0:
+                            perp_tickers.append({
+                                "symbol": coin,
+                                "close": mark_px,
+                                "mark_price": mark_px,
+                                "change_24h": round(chg_pct, 2),
+                                "volume_24h": vol_usd,
+                                "turnover_usd": vol_usd,
+                                "contract_type": "perpetual_futures"
+                            })
+            except Exception as e:
+                log.warning("Hyperliquid products request error: %s", e)
                 perp_tickers = []
 
         if not perp_tickers:
@@ -874,6 +899,30 @@ class MasterOrchestrator:
                 "wallets": {"USD": {"balance": cb_eq, "available": cb_eq, "inr": round(cb_eq * 85.0, 2)}},
                 "open_positions": cb_positions,
                 "open_positions_count": len(cb_positions)
+            }
+
+        hl_adapter = self.adapters.get("hyperliquid")
+        if hl_adapter:
+            hl_eq = 0.0
+            hl_positions = []
+            try:
+                hl_eq = await hl_adapter.get_equity()
+            except Exception as hle:
+                log.warning("Orchestrator hl_adapter.get_equity error: %s", hle)
+            try:
+                hl_positions = await hl_adapter.get_open_positions()
+            except Exception as hlpe:
+                log.warning("Orchestrator hl_adapter.get_open_positions error: %s", hlpe)
+            if hl_eq <= 0 and getattr(hl_adapter, "_last_equity", 0) > 0:
+                hl_eq = getattr(hl_adapter, "_last_equity")
+
+            exchanges_data["hyperliquid"] = {
+                "name": "Hyperliquid Perps",
+                "net_equity": hl_eq,
+                "available_cash": hl_eq,
+                "wallets": {"USD": {"balance": hl_eq, "available": hl_eq, "inr": round(hl_eq * 85.0, 2)}},
+                "open_positions": hl_positions,
+                "open_positions_count": len(hl_positions)
             }
 
         # Merge synced multi-exchange data if relayed

@@ -135,6 +135,15 @@ async def lifespan(app: FastAPI):
     except Exception as cb_err:
         log.warning("Coinbase adapter registration skipped: %s", cb_err)
 
+    try:
+        from adapters.hyperliquid_adapter import HyperliquidAdapter
+        hl_addr = os.getenv("HYPERLIQUID_ACCOUNT_ADDRESS", "").strip()
+        hl_key = os.getenv("HYPERLIQUID_PRIVATE_KEY", "").strip()
+        adapters["hyperliquid"] = HyperliquidAdapter(account_address=hl_addr, private_key=hl_key)
+        log.info("Hyperliquid Perps adapter registered")
+    except Exception as hl_err:
+        log.warning("Hyperliquid adapter registration skipped: %s", hl_err)
+
     # Only fallback to paper if in DEMO mode or no real exchange configured
     if trading_mode == TradingMode.DEMO or not adapters:
         adapters["paper"] = PaperAdapter(starting_equity=config.starting_equity)
