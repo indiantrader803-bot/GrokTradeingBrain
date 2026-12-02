@@ -99,6 +99,21 @@ class HyperliquidAdapter(ExchangeAdapter):
             log.warning("Hyperliquid get_candles(%s) error: %s", symbol, e)
             return []
 
+    async def _get_sz_decimals(self, coin: str) -> int:
+        cache = getattr(self, "_sz_decimals_cache", None)
+        if cache is None:
+            cache = {}
+            try:
+                meta = await self._post_info({"type": "meta"})
+                for u in meta.get("universe", []) or []:
+                    name = str(u.get("name", "")).upper()
+                    if name:
+                        cache[name] = int(u.get("szDecimals", 2))
+                self._sz_decimals_cache = cache
+            except Exception as e:
+                log.warning("Hyperliquid meta fetch error: %s", e)
+        return cache.get(coin.upper(), 2)
+
     async def place_order(
         self,
         symbol: str,
@@ -112,7 +127,10 @@ class HyperliquidAdapter(ExchangeAdapter):
             raise RuntimeError("Hyperliquid private key not configured")
         coin = symbol.replace("-PERP", "").replace("-USD", "").replace("USDT", "").upper()
         is_buy = side.lower() == "buy"
-        sz = round(float(size), 4)
+        sz_dec = await self._get_sz_decimals(coin)
+        sz = round(float(size), sz_dec)
+        if sz <= 0:
+            sz = 10 ** (-sz_dec) if sz_dec > 0 else 1
         if order_type.lower() == "limit" and price:
             res = self.exchange.order(coin, is_buy, sz, float(price), {"limit": {"tif": "Gtc"}}, reduce_only=reduce_only)
         else:
