@@ -1530,7 +1530,6 @@ body::before {
     <select class="exchange-select" id="exchange-selector" onchange="onExchangeChange(this.value)">
       <option value="delta" selected>Delta Exchange India</option>
       <option value="binance">Binance Futures (USDT-M)</option>
-      <option value="coinbase">Coinbase Futures / Perps</option>
       <option value="hyperliquid">Hyperliquid Perps</option>
     </select>
   </div>
@@ -2036,12 +2035,6 @@ function onExchangeChange(val) {
     document.getElementById('balance-platform-label').textContent = 'BINANCE BALANCE';
     document.getElementById('trade-log-title').textContent = 'Trade log · Binance';
     document.getElementById('bottom-info-note').textContent = 'Connected to Binance USDT-M Futures · Live 24/7 AI Engine';
-  } else if (val === 'coinbase') {
-    document.getElementById('exchange-sub-tagline').textContent = 'Coinbase Futures terminal · powered by AETHER · 24/7 autonomous';
-    document.getElementById('venue-label').textContent = 'FOUND ON COINBASE FUTURES';
-    document.getElementById('balance-platform-label').textContent = 'COINBASE BALANCE';
-    document.getElementById('trade-log-title').textContent = 'Trade log · Coinbase';
-    document.getElementById('bottom-info-note').textContent = 'Connected to Coinbase Futures / Perps · Live 24/7 AI Engine';
   } else if (val === 'hyperliquid') {
     document.getElementById('exchange-sub-tagline').textContent = 'Hyperliquid Perps terminal · powered by AETHER · 24/7 autonomous';
     document.getElementById('venue-label').textContent = 'FOUND ON HYPERLIQUID PERPS';
