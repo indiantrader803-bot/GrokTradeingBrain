@@ -52,7 +52,7 @@ class CoinbaseAdapter(ExchangeAdapter):
     def _normalize_symbol(self, symbol: str) -> str:
         """Convert symbol to Coinbase format (supports both perpetuals and spot)"""
         s = symbol.upper().strip()
-        if "PERPETUAL" in s or "_USDC" in s:
+        if "-" in s or "PERPETUAL" in s or "_USDC" in s:
             return s
         clean = s.replace("$", "").replace("/", "").replace("-", "")
         if clean.endswith("USDC"):
