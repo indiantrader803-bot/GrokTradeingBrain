@@ -142,7 +142,8 @@ class HyperliquidAdapter(ExchangeAdapter):
             return 0.0
         coin = symbol.replace("-PERP", "").replace("-USD", "").replace("USDT", "").upper()
         try:
-            self.exchange.market_close(coin, sz=round(abs(float(size)), 4))
+            res = self.exchange.market_close(coin)
+            log.info("Hyperliquid market_close(%s) result: %s", coin, res)
             return 0.0
         except Exception as e:
             log.error("Hyperliquid close_position(%s) error: %s", symbol, e)
