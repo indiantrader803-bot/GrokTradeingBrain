@@ -224,17 +224,18 @@ class MasterOrchestrator:
 
     async def _run_6agent_market_scan(self):
         """
-        Runs the full 6-agent pipeline across configured exchanges (Delta Exchange and Binance).
+        Runs the full 6-agent pipeline across all configured exchanges in parallel.
         """
+        tasks = []
         for platform_name in ["delta", "binance", "coinbase", "hyperliquid"]:
             adapter = self.adapters.get(platform_name)
-            if not adapter:
-                continue
-
-            try:
-                await self._run_exchange_scan(platform_name, adapter)
-            except Exception as e:
-                log.error("Market scan error on %s: %s", platform_name, e)
+            if adapter:
+                tasks.append(self._run_exchange_scan(platform_name, adapter))
+        if tasks:
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+            for res in results:
+                if isinstance(res, Exception):
+                    log.error("Parallel market scan error: %s", res)
 
     async def _run_exchange_scan(self, platform_name: str, adapter):
         # ── 1. SCOUT AGENT ───────────────────────────────────────
