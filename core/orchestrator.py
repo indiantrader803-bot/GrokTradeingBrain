@@ -115,6 +115,15 @@ class MasterOrchestrator:
 
         log.info("Total Equity: %.2f", self.risk.equity)
 
+        # 1b. Standalone 24/7 News-Driven Momentum Agent (Asia, London, NY - independent of 6-agent committee)
+        try:
+            if not hasattr(self, "news_agent"):
+                from .news_momentum_agent import NewsMomentumAgent
+                self.news_agent = NewsMomentumAgent(move_threshold_pct=1.0, max_news_positions=2)
+            await self.news_agent.run_24_7_cycle(self.adapters)
+        except Exception as ne:
+            log.warning("NewsMomentumAgent cycle error: %s", ne)
+
         # 2. Check schedule
         can_trade, reason = self.scheduler.can_trade_now(
             has_strong_order_flow=self.has_strong_order_flow,
