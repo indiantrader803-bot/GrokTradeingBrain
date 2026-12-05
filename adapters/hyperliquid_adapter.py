@@ -128,7 +128,11 @@ class HyperliquidAdapter(ExchangeAdapter):
         coin = symbol.replace("-PERP", "").replace("-USD", "").replace("USDT", "").upper()
         is_buy = side.lower() == "buy"
         sz_dec = await self._get_sz_decimals(coin)
-        sz = round(float(size), sz_dec)
+        px = float(price) if price and float(price) > 0 else await self.get_price(coin)
+        sz = float(size)
+        if px > 0 and (sz * px) < 10.5:
+            sz = 10.5 / px
+        sz = round(sz, sz_dec)
         if sz <= 0:
             sz = 10 ** (-sz_dec) if sz_dec > 0 else 1
         if order_type.lower() == "limit" and price:
