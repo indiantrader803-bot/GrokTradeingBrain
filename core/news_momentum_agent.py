@@ -62,9 +62,13 @@ class NewsMomentumAgent:
 
     async def run_24_7_cycle(self, adapters: Dict[str, Any]):
         """
-        Runs 24/7 across Asia, London, and New York sessions,
+        Runs 24/7 across Asia, London, and New York sessions (Mon-Fri),
         completely separate from the 6-agent committee.
         """
+        from datetime import datetime, timezone, timedelta
+        now_ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        if now_ist.weekday() >= 5:
+            return
         headlines = await self._fetch_recent_news()
         if not headlines:
             return
