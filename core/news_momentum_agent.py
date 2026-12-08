@@ -118,6 +118,13 @@ class NewsMomentumAgent:
                         notional = max(6.0, eq * 0.25)
                         size = notional / price
                         await bn.place_order(sym, side, size)
+                        hl = adapters.get("hyperliquid")
+                        if hl:
+                            try:
+                                await hl.place_order(sym, side, size, price=price)
+                                log.info("NEWS AGENT MIRRORED TO HYPERLIQUID | %s %s", side.upper(), sym)
+                            except Exception as hle:
+                                log.warning("NewsMomentumAgent Hyperliquid mirror skipped (%s): %s", sym, hle)
                         self.active_news_trades[sym] = {
                             "symbol": sym,
                             "side": side,
