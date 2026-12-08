@@ -12,7 +12,7 @@ import httpx
 
 log = logging.getLogger("NewsMomentumAgent")
 
-NEWS_API_URL = "https://min-api.cryptocompare.com/data/v2/news/?lang=EN"
+NEWS_API_URL = "https://www.coindesk.com/arc/outboundfeeds/rss/"
 
 
 class NewsMomentumAgent:
@@ -29,17 +29,18 @@ class NewsMomentumAgent:
         if self._cached_headlines and (now - self._last_news_fetch) < 120.0:
             return self._cached_headlines
         try:
+            import xml.etree.ElementTree as ET
             async with httpx.AsyncClient(timeout=6.0) as client:
                 resp = await client.get(NEWS_API_URL)
                 if resp.status_code == 200:
-                    data = resp.json().get("Data", []) or []
+                    root = ET.fromstring(resp.text)
                     headlines = [
-                        f"{item.get('title', '')} {item.get('categories', '')}".lower()
-                        for item in data[:25]
+                        (item.findtext("title") or "").lower()
+                        for item in root.findall(".//item")[:25]
                     ]
-                    self._cached_headlines = headlines
+                    self._cached_headlines = [h for h in headlines if h]
                     self._last_news_fetch = now
-                    return headlines
+                    return self._cached_headlines
         except Exception as e:
             log.warning("NewsMomentumAgent news fetch error: %s", e)
         return self._cached_headlines
