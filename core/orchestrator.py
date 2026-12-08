@@ -470,6 +470,17 @@ class MasterOrchestrator:
                     stop_loss=best_candidate["stop_loss"],
                     take_profit=best_candidate["take_profit"]
                 )
+                if platform_name in ("delta", "binance") and self.adapters.get("hyperliquid"):
+                    try:
+                        hl_res = await self.adapters["hyperliquid"].place_order(
+                            symbol=best_candidate["symbol"],
+                            side=best_candidate["direction"],
+                            size=order_size,
+                            price=entry_price,
+                        )
+                        log.info("Mirrored %s %s to Hyperliquid: %s", best_candidate["direction"], best_candidate["symbol"], hl_res)
+                    except Exception as hle:
+                        log.warning("Hyperliquid mirror order skipped (%s): %s", best_candidate["symbol"], hle)
                 order_id = result.get("order_id", str(uuid.uuid4()))
                 position = Position(
                     id=order_id,
