@@ -164,7 +164,7 @@ class HyperliquidAdapter(ExchangeAdapter):
                     {"trigger": {"triggerPx": round(sl_px, 4), "isMarket": True, "tpsl": "sl"}},
                     reduce_only=True,
                 )
-            except Exception sle:
+            except Exception as sle:
                 log.warning("Hyperliquid SL order error (%s): %s", coin, sle)
 
         return res
