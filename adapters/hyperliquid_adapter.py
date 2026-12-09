@@ -122,6 +122,8 @@ class HyperliquidAdapter(ExchangeAdapter):
         order_type: str = "market",
         price: Optional[float] = None,
         reduce_only: bool = False,
+        stop_loss: Optional[float] = None,
+        take_profit: Optional[float] = None,
     ) -> Dict[str, Any]:
         if not self.exchange:
             raise RuntimeError("Hyperliquid private key not configured")
@@ -139,6 +141,28 @@ class HyperliquidAdapter(ExchangeAdapter):
             res = self.exchange.order(coin, is_buy, sz, float(price), {"limit": {"tif": "Gtc"}}, reduce_only=reduce_only)
         else:
             res = self.exchange.market_open(coin, is_buy, sz) if not reduce_only else self.exchange.market_close(coin, sz=sz)
+
+        # Place exchange-side TP and SL trigger orders for new entries
+        if not reduce_only and px > 0:
+            tp_px = float(take_profit) if take_profit and float(take_profit) > 0 else (px * (1.03 if is_buy else 0.97))
+            sl_px = float(stop_loss) if stop_loss and float(stop_loss) > 0 else (px * (0.985 if is_buy else 1.015))
+            try:
+                self.exchange.order(
+                    coin, not is_buy, sz, round(tp_px, 4),
+                    {"trigger": {"triggerPx": round(tp_px, 4), "isMarket": True, "tpsl": "tp"}},
+                    reduce_only=True,
+                )
+            except Exception as tpe:
+                log.warning("Hyperliquid TP order error (%s): %s", coin, tpe)
+            try:
+                self.exchange.order(
+                    coin, not is_buy, sz, round(sl_px, 4),
+                    {"trigger": {"triggerPx": round(sl_px, 4), "isMarket": True, "tpsl": "sl"}},
+                    reduce_only=True,
+                )
+            except Exception sle:
+                log.warning("Hyperliquid SL order error (%s): %s", coin, sle)
+
         return res
 
     async def close_position(self, symbol: str, side: str, size: float) -> float:

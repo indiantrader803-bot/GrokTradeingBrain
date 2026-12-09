@@ -231,6 +231,25 @@ class MasterOrchestrator:
 
         self.agent_stats["risk_open_status"] = " · ".join(pos_summaries) if pos_summaries else "no open risk"
 
+        # Also maintain TP (+3%) / SL (-1.5%) on any live Hyperliquid open positions
+        hl = self.adapters.get("hyperliquid")
+        if hl:
+            try:
+                hl_pos = await hl.get_open_positions()
+                for lp in hl_pos or []:
+                    sym = lp.get("symbol")
+                    entry = float(lp.get("entry_price", 0) or 0)
+                    mark = float(lp.get("mark_price", 0) or 0)
+                    side = lp.get("side", "BUY")
+                    sz = float(lp.get("size", 0) or 0)
+                    if sym and entry > 0 and mark > 0 and sz > 0:
+                        move_pct = ((mark - entry) / entry) if side == "BUY" else ((entry - mark) / entry)
+                        if move_pct >= 0.03 or move_pct <= -0.015:
+                            await hl.close_position(sym, side, sz)
+                            log.info("Hyperliquid TP/SL close | %s %s | move=%.2f%%", side, sym, move_pct * 100)
+            except Exception as hle:
+                log.warning("Hyperliquid _manage_open_positions error: %s", hle)
+
     async def _run_6agent_market_scan(self):
         """
         Runs the full 6-agent pipeline across all configured exchanges in parallel.
@@ -477,6 +496,8 @@ class MasterOrchestrator:
                             side=best_candidate["direction"],
                             size=order_size,
                             price=entry_price,
+                            stop_loss=best_candidate["stop_loss"],
+                            take_profit=best_candidate["take_profit"],
                         )
                         log.info("Mirrored %s %s to Hyperliquid: %s", best_candidate["direction"], best_candidate["symbol"], hl_res)
                     except Exception as hle:
