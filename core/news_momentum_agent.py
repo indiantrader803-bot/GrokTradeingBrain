@@ -89,6 +89,15 @@ class NewsMomentumAgent:
             log.warning("NewsMomentumAgent ticker fetch error: %s", e)
             return
 
+        hl_coins = set()
+        hl = adapters.get("hyperliquid")
+        if hl:
+            try:
+                meta = await hl._post_info({"type": "meta"})
+                hl_coins = {str(u.get("name", "")).upper() for u in (meta.get("universe", []) or []) if u.get("name")}
+            except Exception:
+                pass
+
         candidates = []
         for t in tickers:
             sym = t.get("symbol", "")
@@ -99,10 +108,12 @@ class NewsMomentumAgent:
             price = float(t.get("lastPrice", 0) or 0)
             if price > 0 and vol >= 10_000_000 and abs(chg) >= self.move_threshold_pct:
                 if self._has_news_catalyst(sym, headlines):
-                    candidates.append((abs(chg), sym, chg, price))
+                    base_coin = sym[:-4].upper()
+                    on_hl = 1 if (not hl_coins or base_coin in hl_coins) else 0
+                    candidates.append((on_hl, abs(chg), sym, chg, price))
 
         candidates.sort(reverse=True)
-        for _, sym, chg, price in candidates[:3]:
+        for _, _, sym, chg, price in candidates[:3]:
             if len(self.active_news_trades) >= self.max_news_positions:
                 break
             if sym in self.active_news_trades or self._cooldown_until.get(sym, 0) > now:
