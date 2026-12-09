@@ -64,10 +64,18 @@ tr:hover td{background:rgba(255,255,255,.01)}
 
   <div class="grid">
     <div class="card">
-      <div class="card-hd"><b>Delta Exchange Node</b><span class="badge green">CONNECTED</span></div>
-      <div class="val-big">${{ "%.2f"|format(exchange.net_equity or 0) }}</div>
-      <div style="color:var(--dim);margin-top:4px">Free Margin: ${{ "%.4f"|format(exchange.available_cash or 0) }}</div>
-      <div style="color:var(--dim)">Broker: Delta Exchange India (api.india.delta.exchange)</div>
+      <div class="card-hd">
+        <select id="admin-ex-select" onchange="updateAdminExchangeCard()" style="background:#0d1117;color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:6px;padding:4px 8px;font-weight:700;font-size:13px">
+          <option value="all">All Exchanges (Total)</option>
+          <option value="delta">Delta Exchange India</option>
+          <option value="binance">Binance Futures (USDT-M)</option>
+          <option value="hyperliquid">Hyperliquid Perps</option>
+        </select>
+        <span class="badge green">CONNECTED</span>
+      </div>
+      <div class="val-big" id="admin-ex-balance">${{ "%.2f"|format(exchange.net_equity or 0) }}</div>
+      <div style="color:var(--dim);margin-top:4px" id="admin-ex-margin">Free Margin: ${{ "%.4f"|format(exchange.available_cash or 0) }}</div>
+      <div style="color:var(--dim)" id="admin-ex-broker">Broker: All Connected Exchanges</div>
     </div>
 
     <div class="card">
@@ -229,12 +237,16 @@ tr:hover td{background:rgba(255,255,255,.01)}
 <script>
 async function loadAdminPnlAndJournal() {
   try {
-    const [pnlRes, jRes] = await Promise.all([
+    const [pnlRes, jRes, stRes] = await Promise.all([
       fetch('/api/admin/daily-pnl'),
-      fetch('/api/admin/journal')
+      fetch('/api/admin/journal'),
+      fetch('/api/status')
     ]);
     const pnlData = await pnlRes.json();
     const jData = await jRes.json();
+    const stData = await stRes.json();
+    window._adminExData = stData.exchanges || {};
+    updateAdminExchangeCard();
 
     const tbody = document.getElementById('admin-pnl-tbody');
     const rows = pnlData.history || [];
@@ -282,6 +294,34 @@ async function loadAdminPnlAndJournal() {
     }
   } catch (err) {
     console.error('Admin PnL/Journal load error:', err);
+  }
+}
+
+function updateAdminExchangeCard() {
+  const exMap = window._adminExData || {};
+  const sel = document.getElementById('admin-ex-select')?.value || 'all';
+  const balEl = document.getElementById('admin-ex-balance');
+  const marEl = document.getElementById('admin-ex-margin');
+  const brkEl = document.getElementById('admin-ex-broker');
+  if (!balEl) return;
+
+  if (sel === 'all') {
+    let totalEq = 0;
+    let totalFree = 0;
+    const names = [];
+    for (const [k, v] of Object.entries(exMap)) {
+      totalEq += Number(v.net_equity || 0);
+      totalFree += Number(v.available_cash || 0);
+      names.push(k.toUpperCase());
+    }
+    balEl.textContent = '$' + totalEq.toFixed(2);
+    marEl.textContent = 'Total Free Margin: $' + totalFree.toFixed(4);
+    brkEl.textContent = 'Brokers: ' + (names.length ? names.join(' · ') : 'Delta · Binance · Hyperliquid');
+  } else {
+    const d = exMap[sel] || {};
+    balEl.textContent = '$' + Number(d.net_equity || 0).toFixed(2);
+    marEl.textContent = 'Free Margin: $' + Number(d.available_cash || 0).toFixed(4);
+    brkEl.textContent = 'Broker: ' + (d.name || sel.toUpperCase());
   }
 }
 
