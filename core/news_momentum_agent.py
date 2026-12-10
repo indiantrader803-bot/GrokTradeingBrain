@@ -120,7 +120,9 @@ class NewsMomentumAgent:
                 continue
 
             side = "buy" if chg > 0 else "sell"
-            # Place separate news trade on Binance if available
+            placed_any = False
+
+            # Place independent news trade on Binance
             bn = adapters.get("binance")
             if bn:
                 try:
@@ -129,21 +131,30 @@ class NewsMomentumAgent:
                         notional = max(6.0, eq * 0.25)
                         size = notional / price
                         await bn.place_order(sym, side, size)
-                        hl = adapters.get("hyperliquid")
-                        if hl:
-                            try:
-                                await hl.place_order(sym, side, size, price=price)
-                                log.info("NEWS AGENT MIRRORED TO HYPERLIQUID | %s %s", side.upper(), sym)
-                            except Exception as hle:
-                                log.warning("NewsMomentumAgent Hyperliquid mirror skipped (%s): %s", sym, hle)
-                        self.active_news_trades[sym] = {
-                            "symbol": sym,
-                            "side": side,
-                            "entry": price,
-                            "chg_pct": chg,
-                            "opened_at": now,
-                        }
-                        self._cooldown_until[sym] = now + 3600.0
-                        log.info("NEWS AGENT TRADE | %s %s @ %.4f (24h: %.2f%%)", side.upper(), sym, price, chg)
+                        placed_any = True
+                        log.info("NEWS AGENT TRADE (Binance) | %s %s @ %.4f (24h: %.2f%%)", side.upper(), sym, price, chg)
                 except Exception as oe:
-                    log.warning("NewsMomentumAgent order error (%s): %s", sym, oe)
+                    log.warning("NewsMomentumAgent Binance order error (%s): %s", sym, oe)
+
+            # Place independent news trade on Hyperliquid (does not depend on Binance)
+            hl = adapters.get("hyperliquid")
+            if hl:
+                try:
+                    hl_eq = await hl.get_equity()
+                    if hl_eq >= 5.0:
+                        hl_size = 10.5 / price
+                        await hl.place_order(sym, side, hl_size, price=price)
+                        placed_any = True
+                        log.info("NEWS AGENT TRADE (Hyperliquid) | %s %s @ %.4f (24h: %.2f%%)", side.upper(), sym, price, chg)
+                except Exception as hle:
+                    log.warning("NewsMomentumAgent Hyperliquid order error (%s): %s", sym, hle)
+
+            if placed_any:
+                self.active_news_trades[sym] = {
+                    "symbol": sym,
+                    "side": side,
+                    "entry": price,
+                    "chg_pct": chg,
+                    "opened_at": now,
+                }
+                self._cooldown_until[sym] = now + 3600.0
