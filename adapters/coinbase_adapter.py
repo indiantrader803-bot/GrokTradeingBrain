@@ -323,15 +323,17 @@ class CoinbaseAdapter(ExchangeAdapter):
             }
             order = None
             try:
-                order = self.client.create_order(
+                create_kwargs = dict(
                     client_order_id=client_order_id,
                     product_id=product_id,
                     side=side_norm,
                     order_configuration=order_config,
                     leverage=leverage,
                     margin_type="CROSS",
-                    retail_portfolio_id=self.intx_portfolio_uuid
                 )
+                if "-CDE" not in product_id:
+                    create_kwargs["retail_portfolio_id"] = self.intx_portfolio_uuid
+                order = self.client.create_order(**create_kwargs)
             except Exception as pe:
                 log.info("Perpetual order with portfolio failed (%s), trying direct market buy/sell: %s", product_id, pe)
                 # Fallback to standard market order
