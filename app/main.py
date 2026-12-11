@@ -127,6 +127,15 @@ async def lifespan(app: FastAPI):
     log.info("Binance Futures (USDT-M) adapter registered")
 
     try:
+        from adapters.coinbase_adapter import CoinbaseAdapter
+        cb_key = os.getenv("COINBASE_API_KEY", "").strip()
+        cb_sec = os.getenv("COINBASE_API_SECRET", "").strip()
+        adapters["coinbase"] = CoinbaseAdapter(api_key=cb_key, api_secret=cb_sec)
+        log.info("Coinbase Advanced/Derivatives adapter registered")
+    except Exception as cb_err:
+        log.warning("Coinbase adapter registration skipped: %s", cb_err)
+
+    try:
         from adapters.hyperliquid_adapter import HyperliquidAdapter
         hl_addr = os.getenv("HYPERLIQUID_ACCOUNT_ADDRESS", "").strip()
         hl_key = os.getenv("HYPERLIQUID_PRIVATE_KEY", "").strip()
