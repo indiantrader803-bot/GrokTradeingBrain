@@ -2257,7 +2257,7 @@ async function fetchLiveStatus() {
         const pnlSign = isUp ? '+' : '-';
         const pnlClass = isUp ? 'gain' : 'loss';
         const glowClass = isUp ? 'profit-glow' : 'loss-glow';
-        const cleanSym = p.symbol.replace('USD', '').replace('-USD', '').replace('-PERPETUAL', '').replace('_USDC', '');
+        const cleanSym = (p.symbol || '').replace(/-PERP-INTX|-PERPETUAL|-PERP|-\d+[A-Z]+\d+-CDE|_USDC|-USDC|-USD|USDT|USDC|BUSD|USD/gi, '').replace(/^1000/, '').replace(/^k(?=[A-Z])/, '').toUpperCase();
         const sideText = (p.side || 'BUY').toLowerCase();
         const sideUpper = (p.side || 'BUY').toUpperCase();
         const pnlFormatted = `${pnlSign}$${Math.abs(pnl).toFixed(3)}`;
