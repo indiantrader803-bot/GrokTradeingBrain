@@ -47,11 +47,11 @@ class BinanceAdapter(ExchangeAdapter):
         clean = symbol.upper().replace("/", "").replace("-", "").replace("_", "")
         if clean.endswith("PERPETUAL"):
             clean = clean.replace("PERPETUAL", "")
-        if clean.endswith("USD") and not clean.endswith("USDT") and not clean.endswith("BUSD"):
-            clean = clean[:-3] + "USDT"
-        if not clean.endswith("USDT"):
-            clean = clean + "USDT"
-        return clean
+        if clean.endswith(("USDT", "USDC", "BUSD")):
+            return clean
+        if clean.endswith("USD"):
+            return clean[:-3] + "USDT"
+        return clean + "USDT"
 
     async def get_equity(self) -> float:
         """Fetch total margin balance / wallet balance in USDT."""

@@ -285,7 +285,7 @@ class MasterOrchestrator:
                         raw = resp.json()
                         for t in raw:
                             sym = t.get("symbol", "")
-                            if sym.endswith("USDT"):
+                            if sym.endswith(("USDT", "USDC")):
                                 p_mark = float(t.get("lastPrice", 0.0) or 0.0)
                                 p_vol = float(t.get("quoteVolume", 0.0) or 0.0)
                                 p_chg = float(t.get("priceChangePercent", 0.0) or 0.0)
