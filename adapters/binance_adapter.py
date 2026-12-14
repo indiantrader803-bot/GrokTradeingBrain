@@ -33,6 +33,7 @@ class BinanceAdapter(ExchangeAdapter):
         self.base_url = base_url.rstrip("/")
         self.client = httpx.AsyncClient(timeout=15.0)
         self._last_equity = 0.0
+        self._last_wallets: Dict[str, Dict[str, float]] = {}
 
     def _sign(self, query: str = "") -> str:
         if not self.api_secret:
@@ -68,6 +69,19 @@ class BinanceAdapter(ExchangeAdapter):
             resp = await self.client.get(url, headers=headers)
             if resp.status_code == 200:
                 data = resp.json()
+                wallets: Dict[str, Dict[str, float]] = {}
+                for asset_info in data.get("assets", []):
+                    asset_name = str(asset_info.get("asset", "")).upper()
+                    bal = float(asset_info.get("marginBalance", 0.0) or asset_info.get("walletBalance", 0.0) or 0.0)
+                    avail = float(asset_info.get("availableBalance", 0.0) or 0.0)
+                    if asset_name in ("USDT", "USDC") or bal > 0:
+                        wallets[asset_name] = {
+                            "balance": round(bal, 2),
+                            "available": round(avail, 2),
+                            "inr": round(bal * 85.0, 2),
+                        }
+                if wallets:
+                    self._last_wallets = wallets
                 total_margin = float(data.get("totalMarginBalance", 0.0) or data.get("totalWalletBalance", 0.0) or 0.0)
                 if total_margin > 0:
                     self._last_equity = round(total_margin, 2)

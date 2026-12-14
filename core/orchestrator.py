@@ -891,11 +891,14 @@ class MasterOrchestrator:
             if bn_eq <= 0 and getattr(bn_adapter, "_last_equity", 0) > 0:
                 bn_eq = getattr(bn_adapter, "_last_equity")
 
+            bn_wallets = getattr(bn_adapter, "_last_wallets", None) or {
+                "USDT": {"balance": bn_eq, "available": bn_eq, "inr": round(bn_eq * 85.0, 2)}
+            }
             exchanges_data["binance"] = {
-                "name": "Binance Futures (USDT-M)",
+                "name": "Binance Futures (USDT/USDC)",
                 "net_equity": bn_eq,
                 "available_cash": bn_eq,
-                "wallets": {"USDT": {"balance": bn_eq, "available": bn_eq, "inr": round(bn_eq * 85.0, 2)}},
+                "wallets": bn_wallets,
                 "open_positions": bn_positions,
                 "open_positions_count": len(bn_positions)
             }
@@ -981,10 +984,10 @@ class MasterOrchestrator:
                     avail = float(ex_info.get("available_cash", 0.0) or 0.0)
                     b_positions = ex_info.get("open_positions", [])
                     exchanges_data["binance"] = {
-                        "name": "Binance Futures (USDT-M)",
+                        "name": "Binance Futures (USDT/USDC)",
                         "net_equity": eq,
                         "available_cash": avail,
-                        "wallets": {"USDT": {"balance": eq, "available": avail, "inr": round(eq * 85.0, 2)}},
+                        "wallets": ex_info.get("wallets") or {"USDT": {"balance": eq, "available": avail, "inr": round(eq * 85.0, 2)}},
                         "open_positions": b_positions,
                         "open_positions_count": len(b_positions)
                     }
