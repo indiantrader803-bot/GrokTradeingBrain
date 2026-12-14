@@ -101,7 +101,7 @@ class NewsMomentumAgent:
         candidates = []
         for t in tickers:
             sym = t.get("symbol", "")
-            if not sym.endswith("USDT"):
+            if not (sym.endswith("USDT") or sym.endswith("USDC")):
                 continue
             chg = float(t.get("priceChangePercent", 0) or 0)
             vol = float(t.get("quoteVolume", 0) or 0)
