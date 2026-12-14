@@ -902,6 +902,18 @@ class MasterOrchestrator:
                 "open_positions": bn_positions,
                 "open_positions_count": len(bn_positions)
             }
+            usdc_w = bn_wallets.get("USDC", {}) or {}
+            usdc_bal = float(usdc_w.get("balance", 0) or 0)
+            usdc_avail = float(usdc_w.get("available", usdc_bal) or 0)
+            usdc_pos = [p for p in bn_positions if str(p.get("symbol", "")).upper().endswith("USDC")]
+            exchanges_data["binance_usdc"] = {
+                "name": "Binance Futures (USDC-M)",
+                "net_equity": usdc_bal,
+                "available_cash": usdc_avail,
+                "wallets": {"USDC": {"balance": usdc_bal, "available": usdc_avail, "inr": round(usdc_bal * 85.0, 2)}},
+                "open_positions": usdc_pos,
+                "open_positions_count": len(usdc_pos)
+            }
 
         cb_adapter = self.adapters.get("coinbase")
         if cb_adapter:
