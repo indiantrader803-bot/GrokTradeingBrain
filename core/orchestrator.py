@@ -252,11 +252,11 @@ class MasterOrchestrator:
                         t_key = f"{plat_name}:{sym}"
                         peak = max(self._fast_trail_peaks.get(t_key, move_pct), move_pct)
                         self._fast_trail_peaks[t_key] = peak
-                        fast_trail_hit = (peak >= 0.012 and move_pct <= (peak - 0.004))
-                        if fast_trail_hit or move_pct >= 0.03 or move_pct <= -0.015:
+                        fast_trail_hit = (peak >= 0.030 and move_pct <= (peak - 0.008))
+                        if fast_trail_hit or move_pct >= 0.05 or move_pct <= -0.015:
                             await ad.close_position(sym, side, sz)
                             self._fast_trail_peaks.pop(t_key, None)
-                            reason = "FAST_TRAIL_PROFIT" if fast_trail_hit else ("TP" if move_pct >= 0.03 else "SL")
+                            reason = "FAST_TRAIL_PROFIT" if fast_trail_hit else ("TP" if move_pct >= 0.05 else "SL")
                             log.info("%s close | %s %s %s | move=%.2f%% peak=%.2f%%", reason, plat_name, side, sym, move_pct * 100, peak * 100)
             except Exception as ex_err:
                 log.warning("%s _manage_open_positions error: %s", plat_name, ex_err)
