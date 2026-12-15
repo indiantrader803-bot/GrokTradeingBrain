@@ -231,24 +231,35 @@ class MasterOrchestrator:
 
         self.agent_stats["risk_open_status"] = " · ".join(pos_summaries) if pos_summaries else "no open risk"
 
-        # Also maintain TP (+3%) / SL (-1.5%) on any live Hyperliquid open positions
-        hl = self.adapters.get("hyperliquid")
-        if hl:
+        # Also maintain Fast Trailing Profit (+1.2% activation, 0.4% pullback) + TP (+3%) / SL (-1.5%) on live positions
+        if not hasattr(self, "_fast_trail_peaks"):
+            self._fast_trail_peaks = {}
+        for plat_name in ("delta", "binance", "coinbase", "hyperliquid"):
+            ad = self.adapters.get(plat_name)
+            if not ad:
+                continue
             try:
-                hl_pos = await hl.get_open_positions()
-                for lp in hl_pos or []:
-                    sym = lp.get("symbol")
+                live_pos_list = await ad.get_open_positions()
+                for lp in live_pos_list or []:
+                    sym = lp.get("symbol") or lp.get("product_symbol")
                     entry = float(lp.get("entry_price", 0) or 0)
                     mark = float(lp.get("mark_price", 0) or 0)
-                    side = lp.get("side", "BUY")
-                    sz = float(lp.get("size", 0) or 0)
+                    raw_sz = float(lp.get("size", 0) or 0)
+                    side = lp.get("side") or ("BUY" if raw_sz > 0 else "SELL")
+                    sz = abs(raw_sz)
                     if sym and entry > 0 and mark > 0 and sz > 0:
-                        move_pct = ((mark - entry) / entry) if side == "BUY" else ((entry - mark) / entry)
-                        if move_pct >= 0.03 or move_pct <= -0.015:
-                            await hl.close_position(sym, side, sz)
-                            log.info("Hyperliquid TP/SL close | %s %s | move=%.2f%%", side, sym, move_pct * 100)
-            except Exception as hle:
-                log.warning("Hyperliquid _manage_open_positions error: %s", hle)
+                        move_pct = ((mark - entry) / entry) if str(side).upper() == "BUY" else ((entry - mark) / entry)
+                        t_key = f"{plat_name}:{sym}"
+                        peak = max(self._fast_trail_peaks.get(t_key, move_pct), move_pct)
+                        self._fast_trail_peaks[t_key] = peak
+                        fast_trail_hit = (peak >= 0.012 and move_pct <= (peak - 0.004))
+                        if fast_trail_hit or move_pct >= 0.03 or move_pct <= -0.015:
+                            await ad.close_position(sym, side, sz)
+                            self._fast_trail_peaks.pop(t_key, None)
+                            reason = "FAST_TRAIL_PROFIT" if fast_trail_hit else ("TP" if move_pct >= 0.03 else "SL")
+                            log.info("%s close | %s %s %s | move=%.2f%% peak=%.2f%%", reason, plat_name, side, sym, move_pct * 100, peak * 100)
+            except Exception as ex_err:
+                log.warning("%s _manage_open_positions error: %s", plat_name, ex_err)
 
     async def _run_6agent_market_scan(self):
         """
