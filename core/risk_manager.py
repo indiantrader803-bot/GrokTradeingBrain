@@ -61,7 +61,7 @@ class RiskManager:
         if len(platform_positions) >= self.config.max_open_positions:
             return False, "Max open positions reached"
 
-        total_risk = sum(p.risk_amount for p in self.open_positions) + risk_amount
+        total_risk = sum(p.risk_amount for p in platform_positions) + risk_amount
         exposure_pct = (total_risk / self.equity) * 100 if self.equity > 0 else 100
         if exposure_pct > self.config.max_total_exposure_pct:
             return False, f"Total exposure limit exceeded ({exposure_pct:.1f}%)"
