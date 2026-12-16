@@ -507,6 +507,7 @@ class MasterOrchestrator:
                 continue
 
             # ── 5. RISK AGENT CHECK ───────────────────────────────────
+            self.risk.update_equity(total_equity)
             risk_amount = abs(entry_price - best_candidate["stop_loss"]) * contract_val * order_size
             allowed, risk_reason = self.risk.can_open_new_position(risk_amount, platform=platform_name)
             if not allowed:
