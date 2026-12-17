@@ -1915,7 +1915,7 @@ function cycleScanCard() {
   if (liveServerData) {
     const ex = (liveServerData.exchanges && liveServerData.exchanges[currentSelectedExchange]) ||
                (currentSelectedExchange === 'delta' ? (liveServerData.exchange || {}) : {});
-    const livePos = ex.open_positions || (currentSelectedExchange === 'delta' ? (liveServerData.open_positions || []) : []);
+    const livePos = ex.open_positions || [];
 
     if (livePos && livePos.length > 0) {
       totalCount = livePos.length;
@@ -2089,7 +2089,7 @@ async function fetchLiveStatus() {
       liveEquity = Number(usdWallet.balance);
     }
     if (currentSelectedExchange === 'delta' && liveEquity <= 0) {
-      liveEquity = Number(data.equity || 0.55);
+      liveEquity = 0.00;
     } else if (currentSelectedExchange === 'binance' && liveEquity <= 0) {
       liveEquity = 0.00;
     }
@@ -2107,7 +2107,7 @@ async function fetchLiveStatus() {
     let savedOpenEquity = parseFloat(localStorage.getItem(baseKey) || '0');
 
     // Calculate total unrealized live PnL across all open positions
-    const posList = (ex && ex.open_positions) || (currentSelectedExchange === 'delta' ? (data.open_positions || []) : []);
+    const posList = (ex && ex.open_positions) || [];
     const sumLivePosPnl = posList.reduce((acc, p) => acc + (parseFloat(p.unrealized_pnl || 0) || 0.0), 0.0);
 
     // If new day in IST, no record exists, or a deposit/withdrawal changed equity significantly with no open PnL, lock in current equity
@@ -2250,9 +2250,7 @@ async function fetchLiveStatus() {
 
     const positions = (ex && ex.open_positions && ex.open_positions.length > 0) 
       ? ex.open_positions 
-      : ((currentSelectedExchange === 'delta' && data.open_positions && data.open_positions.length > 0) 
-          ? data.open_positions 
-          : []);
+      : [];
     const skippedCount = (data.agent_stats && data.agent_stats.filter_killed_count) || 0;
     document.getElementById('trade-stats-counter').textContent = `${positions.length} open · ${skippedCount} scanned`;
 
