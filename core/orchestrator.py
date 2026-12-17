@@ -240,6 +240,15 @@ class MasterOrchestrator:
                 continue
             try:
                 live_pos_list = await ad.get_open_positions()
+                live_syms = {
+                    (lp.get("symbol") or lp.get("product_symbol"))
+                    for lp in (live_pos_list or [])
+                    if abs(float(lp.get("size", 0) or 0)) > 0
+                }
+                self.risk.open_positions = [
+                    p for p in self.risk.open_positions
+                    if getattr(p, "platform", None) != plat_name or getattr(p, "symbol", None) in live_syms
+                ]
                 for lp in live_pos_list or []:
                     sym = lp.get("symbol") or lp.get("product_symbol")
                     entry = float(lp.get("entry_price", 0) or 0)
