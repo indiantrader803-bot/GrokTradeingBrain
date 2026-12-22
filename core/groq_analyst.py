@@ -28,7 +28,7 @@ class GroqAnalystAI:
         base_url: Optional[str] = None
     ):
         self.api_key = api_key or os.getenv("GROQ_API_KEY", "").strip()
-        self.model = model or os.getenv("GROQ_MODEL", "grok-4.7").strip()
+        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
         self.base_url = (base_url or os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")).strip().rstrip("/")
         self.free_fallback_models = [
             "free/claude-opus-4.6",
