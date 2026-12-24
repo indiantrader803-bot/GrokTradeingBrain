@@ -31,11 +31,8 @@ class GroqAnalystAI:
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
         self.base_url = (base_url or os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")).strip().rstrip("/")
         self.free_fallback_models = [
-            "free/claude-opus-4.6",
-            "free/gpt-6-luna",
-            "free/gemini-4-hydrogen",
-            "free/deepseek-v4-pro-0813",
-            "free/qwen-3.8-max",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
         ]
         self.client = httpx.AsyncClient(timeout=10.0)
 

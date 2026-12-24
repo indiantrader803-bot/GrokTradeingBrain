@@ -261,7 +261,7 @@ class MasterOrchestrator:
                         t_key = f"{plat_name}:{sym}"
                         peak = max(self._fast_trail_peaks.get(t_key, move_pct), move_pct)
                         self._fast_trail_peaks[t_key] = peak
-                        fast_trail_hit = (peak >= 0.030 and move_pct <= (peak - 0.008))
+                        fast_trail_hit = (peak >= 0.015 and move_pct <= (peak - 0.005))
                         if fast_trail_hit or move_pct >= 0.05 or move_pct <= -0.015:
                             await ad.close_position(sym, side, sz)
                             self._fast_trail_peaks.pop(t_key, None)
