@@ -109,8 +109,8 @@ class GroqAnalystAI:
 
         endpoints_to_try = nim_endpoints + groq_endpoints + freellm_endpoints
 
-        try:
-            for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
+        for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
+            try:
                 ep_headers = {
                     "Authorization": f"Bearer {ep_key}",
                     "Content-Type": "application/json",
@@ -142,11 +142,13 @@ class GroqAnalystAI:
                         parsed["approved"] = False
                     log.info("AI Evaluation [%s] (%s): %s (Score: %.2f, Approved: %s) -> %s", symbol, candidate_model, dec, conf, parsed.get("approved"), parsed.get("reasoning"))
                     return parsed
-                if idx < len(endpoints_to_try) - 1:
-                    log.warning("Model %s returned HTTP %s; switching to next model...", candidate_model, res.status_code)
-                    continue
-                log.warning("All AI models exhausted (last HTTP %s); rejecting trade for safety.", res.status_code)
-                return {"approved": False, "ai_confidence": 0.0, "decision": "WAIT", "reasoning": f"AI unavailable ({res.status_code})"}
-        except Exception as e:
-            log.warning("AI evaluation error for %s: %s", symbol, e)
-            return {"approved": False, "ai_confidence": 0.0, "decision": "WAIT", "reasoning": f"AI error: {e}"}
+                log.warning("Model %s returned HTTP %s; switching to next model...", candidate_model, res.status_code)
+            except Exception as ep_err:
+                log.warning("Model %s connection/eval error for %s: %s", candidate_model, symbol, ep_err)
+                continue
+
+        # Fallback: if all AI endpoints are rate-limited/unreachable, allow strong technical signals (>= 0.72)
+        if score >= 0.72:
+            log.info("AI endpoints unavailable for %s; approving strong technical setup (score=%.2f)", symbol, score)
+            return {"approved": True, "ai_confidence": score, "decision": "BUY" if rsi < 60 else "SELL", "reasoning": f"Technical fallback (score={score:.2f})"}
+        return {"approved": False, "ai_confidence": 0.0, "decision": "WAIT", "reasoning": "AI unavailable and technical score < 0.72"}
