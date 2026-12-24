@@ -91,32 +91,59 @@ class GroqAnalystAI:
             "response_format": {"type": "json_object"}
         }
 
-        models_to_try = [self.model] + [
-            m for m in self.free_fallback_models if m != self.model
-        ]
+        nim_endpoints = []
+        nim_nemotron = os.getenv("NVIDIA_NIM_NEMOTRON_KEY", "").strip()
+        nim_glm = os.getenv("NVIDIA_NIM_GLM_KEY", "").strip()
+        if nim_nemotron:
+            nim_endpoints.append(("https://integrate.api.nvidia.com/v1", nim_nemotron, "nvidia/nemotron-3.5-lightning-30b-a3b"))
+        if nim_glm:
+            nim_endpoints.append(("https://integrate.api.nvidia.com/v1", nim_glm, "z-ai/glm-5.3"))
+
+        groq_endpoints = []
+        if self.api_key:
+            for m in [self.model] + [fm for fm in self.free_fallback_models if fm != self.model]:
+                groq_endpoints.append((self.base_url, self.api_key, m))
+
+        endpoints_to_try = nim_endpoints + groq_endpoints
 
         try:
-            for idx, candidate_model in enumerate(models_to_try):
-                body["model"] = candidate_model
+            for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
+                ep_headers = {
+                    "Authorization": f"Bearer {ep_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                }
+                ep_body = {
+                    "model": candidate_model,
+                    "messages": body["messages"],
+                    "temperature": 0.1,
+                }
+                if "groq.com" in ep_url:
+                    ep_body["response_format"] = {"type": "json_object"}
                 res = await self.client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=headers,
-                    json=body
+                    f"{ep_url}/chat/completions",
+                    headers=ep_headers,
+                    json=ep_body
                 )
                 if res.status_code == 200:
-                    if candidate_model != self.model:
-                        log.warning("Autoswitched model from %s to %s", self.model, candidate_model)
-                        self.model = candidate_model
                     data = res.json()
                     content = data["choices"][0]["message"]["content"]
-                    parsed = json.loads(content)
-                    log.info("Groq AI Evaluation [%s] (%s): %s (Score: %.2f) -> %s", symbol, candidate_model, parsed.get("decision"), parsed.get("ai_confidence", 0), parsed.get("reasoning"))
+                    # Strip markdown code fences if a non-JSON-mode model wraps output
+                    clean = content.strip()
+                    if clean.startswith("```"):
+                        clean = clean.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+                    parsed = json.loads(clean)
+                    conf = float(parsed.get("ai_confidence", 0) or 0)
+                    dec = str(parsed.get("decision", "WAIT")).upper()
+                    if conf < 0.72 or dec == "WAIT":
+                        parsed["approved"] = False
+                    log.info("AI Evaluation [%s] (%s): %s (Score: %.2f, Approved: %s) -> %s", symbol, candidate_model, dec, conf, parsed.get("approved"), parsed.get("reasoning"))
                     return parsed
-                if res.status_code in (402, 429) and idx < len(models_to_try) - 1:
-                    log.warning("Model %s hit limit/billing (%s); autoswitching to free fallback...", candidate_model, res.status_code)
+                if idx < len(endpoints_to_try) - 1:
+                    log.warning("Model %s returned HTTP %s; switching to next model...", candidate_model, res.status_code)
                     continue
-                log.warning("Groq API returned HTTP %s: %s", res.status_code, res.text)
-                return {"approved": True, "ai_confidence": 0.75, "reasoning": f"Groq fallback ({res.status_code})"}
+                log.warning("All AI models exhausted (last HTTP %s); rejecting trade for safety.", res.status_code)
+                return {"approved": False, "ai_confidence": 0.0, "decision": "WAIT", "reasoning": f"AI unavailable ({res.status_code})"}
         except Exception as e:
-            log.warning("Groq evaluation error for %s: %s", symbol, e)
-            return {"approved": True, "ai_confidence": 0.75, "reasoning": f"AI error fallback: {e}"}
+            log.warning("AI evaluation error for %s: %s", symbol, e)
+            return {"approved": False, "ai_confidence": 0.0, "decision": "WAIT", "reasoning": f"AI error: {e}"}
