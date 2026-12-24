@@ -104,7 +104,10 @@ class GroqAnalystAI:
             for m in [self.model] + [fm for fm in self.free_fallback_models if fm != self.model]:
                 groq_endpoints.append((self.base_url, self.api_key, m))
 
-        endpoints_to_try = nim_endpoints + groq_endpoints
+        freellm_url = os.getenv("FREELLMAPI_URL", "http://172.17.0.1:3001/v1").strip().rstrip("/")
+        freellm_endpoints = [(freellm_url, "freellmapi", "auto")] if freellm_url else []
+
+        endpoints_to_try = nim_endpoints + groq_endpoints + freellm_endpoints
 
         try:
             for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
