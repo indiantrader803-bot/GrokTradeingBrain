@@ -234,6 +234,11 @@ class MasterOrchestrator:
         # Also maintain Fast Trailing Profit (+1.2% activation, 0.4% pullback) + TP (+3%) / SL (-1.5%) on live positions
         if not hasattr(self, "_fast_trail_peaks"):
             self._fast_trail_peaks = {}
+        if not hasattr(self, "_active_strategy"):
+            self._strategy_list = ["MOMENTUM_BREAKOUT", "MEAN_REVERSION", "TREND_PULLBACK"]
+            self._active_strategy_idx = 0
+            self._active_strategy = self._strategy_list[0]
+            self._strategy_losses = 0
         for plat_name in ("delta", "binance", "coinbase", "hyperliquid"):
             ad = self.adapters.get(plat_name)
             if not ad:
@@ -266,7 +271,16 @@ class MasterOrchestrator:
                             await ad.close_position(sym, side, sz)
                             self._fast_trail_peaks.pop(t_key, None)
                             reason = "FAST_TRAIL_PROFIT" if fast_trail_hit else ("TP" if move_pct >= 0.05 else "SL")
-                            log.info("%s close | %s %s %s | move=%.2f%% peak=%.2f%%", reason, plat_name, side, sym, move_pct * 100, peak * 100)
+                            if reason == "SL":
+                                self._strategy_losses += 1
+                                if self._strategy_losses >= 2:
+                                    self._active_strategy_idx = (self._active_strategy_idx + 1) % len(self._strategy_list)
+                                    self._active_strategy = self._strategy_list[self._active_strategy_idx]
+                                    self._strategy_losses = 0
+                                    log.info("Strategy rotated to %s after 2 consecutive SL exits", self._active_strategy)
+                            else:
+                                self._strategy_losses = 0
+                            log.info("%s close | %s %s %s | move=%.2f%% peak=%.2f%% | strategy=%s", reason, plat_name, side, sym, move_pct * 100, peak * 100, self._active_strategy)
             except Exception as ex_err:
                 log.warning("%s _manage_open_positions error: %s", plat_name, ex_err)
 
