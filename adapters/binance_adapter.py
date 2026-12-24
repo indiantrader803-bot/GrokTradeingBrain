@@ -172,6 +172,34 @@ class BinanceAdapter(ExchangeAdapter):
             }
         else:
             err_msg = resp.text
+            # Fallback to Binance Spot API (/api/v3/order) if Futures fails (e.g. insufficient futures margin)
+            try:
+                spot_ts = int(time.time() * 1000)
+                spot_params = [
+                    f"symbol={sym_norm}",
+                    f"side={side_norm}",
+                    "type=MARKET",
+                    f"quantity={qty_str}",
+                    f"timestamp={spot_ts}",
+                ]
+                spot_query = "&".join(spot_params)
+                spot_sig = self._sign(spot_query)
+                spot_url = f"https://api.binance.com/api/v3/order?{spot_query}&signature={spot_sig}"
+                spot_resp = await self.client.post(spot_url, headers=headers)
+                if spot_resp.status_code == 200:
+                    s_data = spot_resp.json()
+                    oid = str(s_data.get("orderId", ""))
+                    log.info("Binance SPOT order executed: %s %s size=%s oid=%s", side_norm, sym_norm, size, oid)
+                    return {
+                        "order_id": oid,
+                        "status": s_data.get("status", "FILLED").lower(),
+                        "symbol": sym_norm,
+                        "side": side_norm,
+                        "size": size,
+                        "market_type": "spot",
+                    }
+            except Exception as spot_err:
+                log.debug("Binance Spot fallback error for %s: %s", sym_norm, spot_err)
             log.error("Binance order error (%s): %s", resp.status_code, err_msg)
             raise RuntimeError(f"Binance order failed: {err_msg}")
 
