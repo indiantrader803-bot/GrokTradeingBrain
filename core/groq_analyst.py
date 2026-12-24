@@ -91,23 +91,12 @@ class GroqAnalystAI:
             "response_format": {"type": "json_object"}
         }
 
-        nim_endpoints = []
-        nim_nemotron = os.getenv("NVIDIA_NIM_NEMOTRON_KEY", "").strip()
-        nim_glm = os.getenv("NVIDIA_NIM_GLM_KEY", "").strip()
-        if nim_nemotron:
-            nim_endpoints.append(("https://integrate.api.nvidia.com/v1", nim_nemotron, "nvidia/nemotron-3.5-lightning-30b-a3b"))
-        if nim_glm:
-            nim_endpoints.append(("https://integrate.api.nvidia.com/v1", nim_glm, "z-ai/glm-5.3"))
-
         groq_endpoints = []
         if self.api_key:
             for m in [self.model] + [fm for fm in self.free_fallback_models if fm != self.model]:
                 groq_endpoints.append((self.base_url, self.api_key, m))
 
-        freellm_url = os.getenv("FREELLMAPI_URL", "http://172.17.0.1:3001/v1").strip().rstrip("/")
-        freellm_endpoints = [(freellm_url, "freellmapi", "auto")] if freellm_url else []
-
-        endpoints_to_try = nim_endpoints + groq_endpoints + freellm_endpoints
+        endpoints_to_try = groq_endpoints
 
         for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
             try:
