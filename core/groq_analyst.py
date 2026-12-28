@@ -91,12 +91,16 @@ class GroqAnalystAI:
             "response_format": {"type": "json_object"}
         }
 
+        xpl_key = os.getenv("XPL_API_KEY", "").strip()
+        xpl_model = os.getenv("XPL_MODEL", "aion-2.0").strip()
+        xpl_endpoints = [("https://api.experientiallabs.ai/v1", xpl_key, xpl_model)] if xpl_key else []
+
         groq_endpoints = []
         if self.api_key:
             for m in [self.model] + [fm for fm in self.free_fallback_models if fm != self.model]:
                 groq_endpoints.append((self.base_url, self.api_key, m))
 
-        endpoints_to_try = groq_endpoints
+        endpoints_to_try = xpl_endpoints + groq_endpoints
 
         for idx, (ep_url, ep_key, candidate_model) in enumerate(endpoints_to_try):
             try:
