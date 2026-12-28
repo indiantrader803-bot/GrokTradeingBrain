@@ -92,8 +92,9 @@ class GroqAnalystAI:
         }
 
         xpl_key = os.getenv("XPL_API_KEY", "").strip()
-        xpl_model = os.getenv("XPL_MODEL", "aion-2.0").strip()
-        xpl_endpoints = [("https://api.experientiallabs.ai/v1", xpl_key, xpl_model)] if xpl_key else []
+        xpl_model = os.getenv("XPL_MODEL", "gpt-6-luna").strip()
+        xpl_models = [xpl_model] + [m for m in ("aion-2.0", "clef", "jev") if m != xpl_model]
+        xpl_endpoints = [("https://api.experientiallabs.ai/v1", xpl_key, m) for m in xpl_models] if xpl_key else []
 
         groq_endpoints = []
         if self.api_key:
